@@ -7,7 +7,8 @@ namespace FileMonitorTool.Models
         public string WatchFolder { get; set; } = @"C:\Data\Source";
         public string BackupFolder { get; set; } = @"C:\Data\Backup";
         public bool IncludeSubDirectories { get; set; } = true;
-        public string Filter { get; set; } = "*.*";
+        // "*" 匹配所有文件（含无扩展名），注意 *.* 会漏掉无扩展名文件
+        public string Filter { get; set; } = "*";
         // 忽略规则在 config.json 中维护（与 .gitignore 对齐），模型不设默认值
         public List<string> IgnoreRules { get; set; } = new();
         public int WatchDebounceMs { get; set; } = 500;

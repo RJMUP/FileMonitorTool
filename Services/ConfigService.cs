@@ -26,7 +26,11 @@ namespace FileMonitorTool.Services
                         "^\\.vs$", "^\\.vscode$", "^\\.idea$",  // IDE 临时目录
                         ".*\\.user$", ".*\\.suo$",              // IDE 用户文件
                         ".*\\.tmp$",           // 临时文件
-                        "^~\\$.*"              // Office 临时文件
+                        ".*~$",                // VS 等编辑器的随机名临时文件（如 3trdfqle.e0w~）
+                        "^~\\$.*",             // Office 锁文件（~$xxx.xlsx）
+                        "~WRL.*",              // Word 保存临时文件
+                        ".*\\.asd$", ".*\\.wbk$",   // Word 自动恢复/备份文件
+                        ".*\\.xlk$"            // Excel 备份文件
                     }
                 };
                 Save(defaultCfg);

@@ -45,15 +45,21 @@ namespace FileMonitorTool.Services
             }
 
             var now = DateTime.Now;
-            if (_recent.TryGetValue(fullPath, out var last) && (now - last) < _debounce)
-                return false;
-            _recent[fullPath] = now;
 
-            // 每个防抖窗口最多做一次全量清理，避免每次入队都全表扫描
-            if (now - _lastCleanTime > _debounce)
+            // 删除事件不占用防抖记录：VS"安全保存"序列为 删除原文件→临时文件重命名回原名，
+            // 若删除记入防抖，紧随其后的 Renamed/Created（同路径）会被误判为重复事件丢弃
+            if (changeType != WatcherChangeTypes.Deleted)
             {
-                _lastCleanTime = now;
-                CleanExpired(now);
+                if (_recent.TryGetValue(fullPath, out var last) && (now - last) < _debounce)
+                    return false;
+                _recent[fullPath] = now;
+
+                // 每个防抖窗口最多做一次全量清理，避免每次入队都全表扫描
+                if (now - _lastCleanTime > _debounce)
+                {
+                    _lastCleanTime = now;
+                    CleanExpired(now);
+                }
             }
 
             await _queue.Writer.WriteAsync(new QueueItem { FullPath = fullPath, ChangeType = changeType });
@@ -74,7 +80,12 @@ namespace FileMonitorTool.Services
                 try
                 {
                     if (item.ChangeType == WatcherChangeTypes.Deleted)
+                    {
                         LogService.Info($"[删除·不联动] {item.FullPath}（备份目录保留原文件）");
+                        // VS"安全保存"是 删除原文件→临时文件重命名回原名 的序列：
+                        // 清除防抖记录，让紧随其后的 Renamed/Created 事件能重新入队，否则修改内容会被误判为重复事件丢弃
+                        _recent.TryRemove(item.FullPath, out _);
+                    }
                     else
                         _backup.BackupFile(item.FullPath);
                 }

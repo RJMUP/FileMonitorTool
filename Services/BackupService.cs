@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Threading;
 using FileMonitorTool.Models;
 
 namespace FileMonitorTool.Services
@@ -23,6 +24,9 @@ namespace FileMonitorTool.Services
                 return;
             }
 
+            // 目录事件（目录本身 Changed/Created）不作为文件复制
+            if (Directory.Exists(sourcePath)) return;
+
             // 最终防线：即使事件侧漏过滤，也不会复制被忽略的文件
             if (_filter.IsIgnored(sourcePath)) return;
 
@@ -40,8 +44,25 @@ namespace FileMonitorTool.Services
                 File.GetLastWriteTime(sourcePath) <= File.GetLastWriteTime(destPath))
                 return;
 
-            File.Copy(sourcePath, destPath, overwrite: true);
-            LogService.Info($"[已备份] {sourcePath} -> {destPath}");
+            // 源文件可能正被其他进程写入而暂时锁定，退避重试 3 次
+            for (var attempt = 1; ; attempt++)
+            {
+                try
+                {
+                    File.Copy(sourcePath, destPath, overwrite: true);
+                    LogService.Info($"[已备份] {sourcePath} -> {destPath}");
+                    return;
+                }
+                catch (IOException) when (attempt < 3)
+                {
+                    Thread.Sleep(200 * attempt);
+                }
+                catch (FileNotFoundException)
+                {
+                    // 临时文件在重试间隙被删除，属正常情况，静默跳过
+                    return;
+                }
+            }
         }
 
         /// <summary>定时备份：只新增和修改，从不删除备份目录中的任何文件</summary>

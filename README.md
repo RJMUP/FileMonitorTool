@@ -125,6 +125,8 @@ sc.exe start FileMonitorTool
 | 修改 config.json 后不生效 | 需重启服务（`sc.exe stop` 后 `sc.exe start`），配置只在启动时加载 |
 | 忽略规则不生效 | 规则是正则表达式，注意转义（如 `\.` 表示点号）；目录规则用 `^目录名$` 命中任意层级同名目录 |
 | 备份目录出现源目录已删除的文件 | 设计如此：备份目录只新增和修改、从不删除，删除的文件可作为历史副本找回 |
+| 日志显示 `[入队] ... (待处理: 0)` | 正常现象：消费者常驻等待、拿到数据即刻取走，打印计数瞬间队列往往已空 |
+| 日志出现 `[监控异常]`（Error） | FileSystemWatcher 内部缓冲区溢出（已放大到 64KB），事件会成批丢失；频繁发生建议开启定时备份兜底，并考虑排除高频变动目录 |
 
 ## Windows 服务管理
 
@@ -149,8 +151,8 @@ sc.exe delete FileMonitorTool   # 卸载
 * WatchFolder: 源目录
 * BackupFolder: 备份目录
 * IncludeSubDirectories: 是否递归子目录
-* Filter: 文件通配符
-* IgnoreRules: 忽略规则（正则，忽略大小写）；默认值与 .gitignore 对齐（bin/obj/logs/publish/.vs/.vscode/.idea、*.user、*.suo、*.tmp、~$* 等）
+* Filter: 文件通配符（**默认 `*`**，匹配所有文件；注意 `*.*` 会漏掉无扩展名文件，且 `Renamed` 事件按旧文件名匹配——Office/Excel 保存时写无扩展名临时文件再重命名，会导致重命名事件被吞、文件更新无感知）
+* IgnoreRules: 忽略规则（正则，忽略大小写）；默认值与 .gitignore 对齐（bin/obj/logs/publish/.vs/.vscode/.idea、*.user、*.suo、*.tmp、`.*~$` 随机名临时文件、~$* 等）
 * WatchDebounceMs: 防抖毫秒数
 * MaxQueueSize: 队列上限（满时阻塞写入）
 * AutoBackup: 是否自动备份

@@ -2,7 +2,7 @@
   "WatchFolder": "D:\\工作目录",
   "BackupFolder": "D:\\工作目录备份",
   "IncludeSubDirectories": true,
-  "Filter": "*.*",
+  "Filter": "*",
   "IgnoreRules": [
     "\\.git",
     "\\.node_modules",
@@ -16,7 +16,15 @@
     ".*\\.user$",
     ".*\\.suo$",
     ".*\\.tmp$",
-    "^~\\$.*"
+    ".*~$",
+    "^~\\$.*",
+    "~WRL.*",
+    ".*\\.asd$",
+    ".*\\.wbk$",
+    ".*\\.xlk$",
+    "^dist$",
+    "^_verify*",
+    "\\.baiduyun\\.uploading\\.cfg$"
   ],
   "WatchDebounceMs": 500,
   "MaxQueueSize": 1000,
