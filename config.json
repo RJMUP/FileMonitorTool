@@ -26,14 +26,10 @@
     "^_verify*",
     "\\.baiduyun\\.uploading\\.cfg$"
   ],
-  "WatchDebounceMs": 500,
   "MaxQueueSize": 1000,
   "AutoBackup": true,
   "LogIgnored": true,
-  "EnableScheduledBackup": false,
-  "ScheduledIntervalMinutes": 30,
-  "ScheduledStartTime": "",
-  "ScheduledEndTime": "",
+  "BackupIntervalMinutes": 5,
   "LogFolder": "logs",
   "LogRetainDays": 30,
   "LogMaxFileSizeMB": 10

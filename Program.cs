@@ -1,6 +1,5 @@
 using System;
 using System.IO;
-using System.Linq;
 using FileMonitorTool.Models;
 using FileMonitorTool.Services;
 using Microsoft.Extensions.DependencyInjection;
@@ -28,10 +27,11 @@ namespace FileMonitorTool
             // 初始化 Serilog：按天/按大小滚动，自动清理超期日志
             LogService.Configure(logDir, cfg.LogRetainDays, cfg.LogMaxFileSizeMB);
 
-            LogService.Info("=== 本地文件监控 + 忽略过滤 + 去重备份 + 定时备份（Windows 服务）===");
+            LogService.Info("=== 文件监控 + 变化记录 + 定时比对备份（Windows 服务）===");
             LogService.Info($"监控目录 : {cfg.WatchFolder}");
             LogService.Info($"备份目录 : {cfg.BackupFolder}");
-            LogService.Info($"忽略规则 : {string.Join(", ", cfg.IgnoreRules)}");
+            LogService.Info($"备份调度 : 每 {cfg.BackupIntervalMinutes} 分钟比对一次待备份文件夹");
+            LogService.Info($"忽略规则 : {string.Join(", ", cfg.IgnoreRules)}（仅在备份环节生效）");
 
             if (!System.IO.Directory.Exists(cfg.WatchFolder))
             {
@@ -51,11 +51,13 @@ namespace FileMonitorTool
             builder.Services.AddWindowsService(o => o.ServiceName = "FileMonitorTool");
             builder.Services.AddSingleton(cfg);
             builder.Services.AddSingleton(new FileFilterService(cfg.IgnoreRules));
+            builder.Services.AddSingleton(new PendingFolderStore(
+                Path.Combine(AppContext.BaseDirectory, "pending-folders.txt")));
             builder.Services.AddSingleton<BackupService>();
             builder.Services.AddSingleton<UploadQueueService>();
             builder.Services.AddSingleton<FileWatcherService>();
             builder.Services.AddHostedService<FileMonitorWorker>();
-            builder.Services.AddHostedService<ScheduledBackupService>();
+            builder.Services.AddHostedService<PendingBackupService>();
 
             using var host = builder.Build();
             try

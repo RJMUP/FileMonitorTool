@@ -1,8 +1,8 @@
 # FileMonitorTool
 
-一个 .NET 10 Windows 服务工具：监控源目录文件变化，实时把"未被忽略规则命中"的文件复制到备份目录，
-并支持定时（周期）备份与文件日志。备份目录只新增和修改，从不删除——源文件被删除或重命名后，
-备份中仍保留历史副本，可随时找回。
+一个 .NET 10 Windows 服务工具：监控源目录文件变化，只记录变化文件所在的文件夹（持久化到磁盘，重启不丢），
+再按可配置间隔定时比对备份这些文件夹。忽略规则只在备份环节生效。备份目录只新增和修改，从不删除——
+源文件被删除或重命名后，备份中仍保留历史副本，可随时找回。
 
 ## 快速开始
 
@@ -12,10 +12,10 @@
 ## 主要功能
 
 * 实时监控：基于 FileSystemWatcher 监听文件创建/修改/重命名/删除
-* 忽略过滤：正则规则（整路径 + 逐路径段匹配），入队前过滤 + 复制前双重防线
-* 去重防抖：相同文件在 WatchDebounceMs 窗口内只入队一次
+* 变化记录：只记录变化文件所在的文件夹到 `pending-folders.txt`（持久化，关机/重启不遗漏），文件夹天然去重
+* 忽略规则：仅在备份环节使用（正则，整路径 + 逐路径段匹配），监控环节不丢弃任何事件
+* 定时比对：按 `BackupIntervalMinutes`（默认 5 分钟）比对备份待备份文件夹，只新增和修改，不删除
 * 删除保留：源文件删除后，备份目录中的对应文件保留不动（历史副本可找回）
-* 定时备份：按周期执行增量备份（只新增和修改，不删除任何备份文件）
 * 日志插件：基于 Serilog，按天 + 按文件大小滚动，自动清理超期日志
 
 ## 使用教程
@@ -62,36 +62,36 @@ sc.exe start FileMonitorTool
 在源目录中新建或修改任意文件（如 `a.txt`），查看日志 `logs\yyyyMMdd.log`：
 
 ```
-2026-11-27 10:00:00 [INFO ] [入队] D:\Work\Project\a.txt (Created) (待处理: 0)
-2026-11-27 10:00:00 [INFO ] [已备份] D:\Work\Project\a.txt -> E:\Backup\Project\a.txt
+2026-11-27 10:00:00 [INF] [待备份] D:\Work\Project（由 Created: D:\Work\Project\a.txt 触发）
+...
+2026-11-27 10:05:00 [INF] [比对备份] === 开始，待处理文件夹 1 个 ===
+2026-11-27 10:05:00 [INF] [已备份] D:\Work\Project\a.txt -> E:\Backup\Project\a.txt
+2026-11-27 10:05:00 [INF] [比对备份] === 完成：扫描 1 个文件夹，新增/更新 1 个文件，失败 0 个 ===
 ```
+
+变化发生后不会立即复制，而是**等到下一个备份周期**（默认 5 分钟）统一比对；
+待备份文件夹记录在 exe 同目录的 `pending-folders.txt`，关机重启后继续处理。
 
 同时检查：
 
 * 备份目录中出现了同样的文件（子目录结构保持一致）
-* `logs/` 目录下生成了当天的日志文件 `20261127.log`
-* 新建 `bin\test.dll` 或 `.git\config` 等命中忽略规则的文件，不会备份，日志显示 `[忽略]`
+* `logs/` 目录下生成了当天的日志文件
+* 新建 `bin\test.dll` 或 `.git\config` 等命中忽略规则的文件，比对时不会备份，日志显示 `[忽略]`
 
 ### 第 5 步：验证删除保留
 
-删除源目录中的 `a.txt`，日志显示：
-
-```
-[删除·不联动] D:\Work\Project\a.txt（备份目录保留原文件）
-```
-
-备份目录中的 `a.txt` 不会被删除，仍可从 `E:\Backup\Project\a.txt` 找回。
+删除源目录中的 `a.txt`，该文件夹仍会被记录并在下个周期比对，
+但备份目录中的 `a.txt` 不会被删除，仍可从 `E:\Backup\Project\a.txt` 找回。
 
 ### 常见场景配置
 
-**场景 1：只在工作时间做定时备份**
+**场景 1：调整比对备份间隔**
 
 ```json
-"ScheduledStartTime": "09:00",
-"ScheduledEndTime": "18:00"
+"BackupIntervalMinutes": 10
 ```
 
-实时监控不受影响，仍全天生效。
+间隔越短，变化后进入备份的延迟越小；间隔越长，比对次数越少。
 
 **场景 2：防止误删——删除自动保留历史副本**
 
@@ -120,13 +120,13 @@ sc.exe start FileMonitorTool
 | 现象 | 原因与处理 |
 |---|---|
 | 启动即提示 `[警告] 源目录不存在` | 检查 WatchFolder 路径是否正确 |
-| 文件改动频繁导致日志刷屏 | 正常现象，防抖（WatchDebounceMs）会自动合并短时间内的重复事件 |
-| 队列提示 `待处理` 数字持续增长 | 大批量复制文件所致，程序会按队列顺序自动消化；可调大 MaxQueueSize |
+| 文件改动频繁导致日志刷屏 | 正常现象：同一文件夹只记录一次，后续变化不再重复打日志 |
+| 变化后没有立刻备份 | 设计如此：变化只记录文件夹，按 `BackupIntervalMinutes` 间隔统一比对备份 |
 | 修改 config.json 后不生效 | 需重启服务（`sc.exe stop` 后 `sc.exe start`），配置只在启动时加载 |
-| 忽略规则不生效 | 规则是正则表达式，注意转义（如 `\.` 表示点号）；目录规则用 `^目录名$` 命中任意层级同名目录 |
+| 忽略规则不生效 | 规则是正则表达式，注意转义（如 `\.` 表示点号）；目录规则用 `^目录名$` 命中任意层级同名目录；忽略规则只在备份环节生效 |
 | 备份目录出现源目录已删除的文件 | 设计如此：备份目录只新增和修改、从不删除，删除的文件可作为历史副本找回 |
-| 日志显示 `[入队] ... (待处理: 0)` | 正常现象：消费者常驻等待、拿到数据即刻取走，打印计数瞬间队列往往已空 |
-| 日志出现 `[监控异常]`（Error） | FileSystemWatcher 内部缓冲区溢出（已放大到 64KB），事件会成批丢失；频繁发生建议开启定时备份兜底，并考虑排除高频变动目录 |
+| `pending-folders.txt` 内容很多 | 每个待比对文件夹一行；完成比对后自动清空（失败项保留），可手动查看哪些文件夹待处理 |
+| 日志出现 `[监控异常]`（Error） | FileSystemWatcher 内部缓冲区溢出（已放大到 64KB），事件会成批丢失；频繁发生请考虑排除高频变动目录或缩短备份间隔 |
 
 ## Windows 服务管理
 
@@ -152,16 +152,14 @@ sc.exe delete FileMonitorTool   # 卸载
 * BackupFolder: 备份目录
 * IncludeSubDirectories: 是否递归子目录
 * Filter: 文件通配符（**默认 `*`**，匹配所有文件；注意 `*.*` 会漏掉无扩展名文件，且 `Renamed` 事件按旧文件名匹配——Office/Excel 保存时写无扩展名临时文件再重命名，会导致重命名事件被吞、文件更新无感知）
-* IgnoreRules: 忽略规则（正则，忽略大小写）；默认值与 .gitignore 对齐（bin/obj/logs/publish/.vs/.vscode/.idea、*.user、*.suo、*.tmp、`.*~$` 随机名临时文件、~$* 等）
-* WatchDebounceMs: 防抖毫秒数
-* MaxQueueSize: 队列上限（满时阻塞写入）
-* AutoBackup: 是否自动备份
+* IgnoreRules: 忽略规则（正则，忽略大小写），**仅在备份环节生效**；默认值与 .gitignore 对齐（bin/obj/logs/publish/.vs/.vscode/.idea、*.user、*.suo、*.tmp、`.*~$`、~$* 等）
+* MaxQueueSize: 变化事件队列上限（满时阻塞写入）
+* AutoBackup: 是否执行备份复制
 
-### 定时备份
+### 备份调度
 
-* EnableScheduledBackup: 是否启用定时备份（**默认 false**，即仅实时备份监控到的变化；需要周期性全量对账时改为 true）
-* ScheduledIntervalMinutes: 间隔分钟数（仅在定时备份启用时生效）
-* ScheduledStartTime / ScheduledEndTime: 仅在该时间段内执行，格式 HH:mm（如 "09:00" / "18:00"），支持跨零点（如 "22:00" / "06:00"）；两者留空表示全天执行
+* BackupIntervalMinutes: 比对备份间隔分钟数（默认 5），定时处理 `pending-folders.txt` 中记录的文件夹
+* 待备份文件夹记录文件：`pending-folders.txt`（位于 exe 同目录，每行一个文件夹，重启后自动恢复，比对成功后清空、失败项保留）
 
 ### 服务
 
@@ -200,12 +198,14 @@ FileMonitorTool/
 
     ├── LogService.cs             # 日志门面（Serilog：滚动文件+控制台+自动清理）
 
-    ├── BackupService.cs          # 核心备份逻辑（实时+定时复用，只增改不删）
+    ├── BackupService.cs          # 核心备份逻辑（按文件夹比对，只增改不删）
 
-    ├── UploadQueueService.cs     # 去重队列（生产者-消费者，按事件类型分流）
+    ├── UploadQueueService.cs     # 变化事件队列（生产者-消费者，只记录文件夹）
 
     ├── FileWatcherService.cs     # 文件监控
 
+    ├── PendingFolderStore.cs     # 待备份文件夹持久化存储（pending-folders.txt）
+
     ├── FileMonitorWorker.cs      # 托管服务：监控+队列消费者，随服务生命周期启停
 
-    └── ScheduledBackupService.cs # 定时备份服务（BackgroundService）
+    └── PendingBackupService.cs   # 定时比对备份服务（BackgroundService）

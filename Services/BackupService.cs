@@ -16,25 +16,26 @@ namespace FileMonitorTool.Services
             _filter = filter;
         }
 
-        public void BackupFile(string sourcePath)
+        /// <summary>备份单个文件，返回是否发生了复制（新增或更新）</summary>
+        public bool BackupFile(string sourcePath)
         {
             if (!_config.AutoBackup || string.IsNullOrEmpty(_config.BackupFolder))
             {
                 LogService.Info($"[待备份·未启用自动备份] {sourcePath}");
-                return;
+                return false;
             }
 
-            // 目录事件（目录本身 Changed/Created）不作为文件复制
-            if (Directory.Exists(sourcePath)) return;
+            // 目录本身不作为文件复制
+            if (Directory.Exists(sourcePath)) return false;
 
-            // 最终防线：即使事件侧漏过滤，也不会复制被忽略的文件
-            if (_filter.IsIgnored(sourcePath)) return;
+            // 忽略规则仅在备份环节生效
+            if (_filter.IsIgnored(sourcePath)) return false;
 
             var relative = Path.GetRelativePath(_config.WatchFolder, sourcePath);
             if (relative.StartsWith(".."))
             {
                 LogService.Warn($"[跳过·越界路径] {sourcePath}");
-                return;
+                return false;
             }
             var destPath = Path.Combine(_config.BackupFolder, relative);
             var destDir = Path.GetDirectoryName(destPath);
@@ -42,7 +43,7 @@ namespace FileMonitorTool.Services
 
             if (File.Exists(destPath) &&
                 File.GetLastWriteTime(sourcePath) <= File.GetLastWriteTime(destPath))
-                return;
+                return false;   // 未变化，跳过
 
             // 源文件可能正被其他进程写入而暂时锁定，退避重试 3 次
             for (var attempt = 1; ; attempt++)
@@ -51,7 +52,7 @@ namespace FileMonitorTool.Services
                 {
                     File.Copy(sourcePath, destPath, overwrite: true);
                     LogService.Info($"[已备份] {sourcePath} -> {destPath}");
-                    return;
+                    return true;
                 }
                 catch (IOException) when (attempt < 3)
                 {
@@ -60,27 +61,26 @@ namespace FileMonitorTool.Services
                 catch (FileNotFoundException)
                 {
                     // 临时文件在重试间隙被删除，属正常情况，静默跳过
-                    return;
+                    return false;
                 }
             }
         }
 
-        /// <summary>定时备份：只新增和修改，从不删除备份目录中的任何文件</summary>
-        public int SnapBackup()
+        /// <summary>比对备份指定文件夹：只新增和修改，从不删除备份目录中的任何文件</summary>
+        public int BackupFolder(string folder)
         {
-            if (!Directory.Exists(_config.WatchFolder)) return 0;
-            var count = 0;
+            if (!Directory.Exists(folder)) return 0;
+            var copied = 0;
             var searchOption = _config.IncludeSubDirectories
                 ? SearchOption.AllDirectories : SearchOption.TopDirectoryOnly;
 
-            foreach (var file in Directory.EnumerateFiles(_config.WatchFolder, _config.Filter ?? "*.*", searchOption))
+            foreach (var file in Directory.EnumerateFiles(
+                         folder, string.IsNullOrEmpty(_config.Filter) ? "*" : _config.Filter, searchOption))
             {
-                if (_filter.IsIgnored(file)) continue;
-                BackupFile(file);
-                count++;
+                if (_filter.IsIgnored(file)) continue;   // 忽略规则仅在备份环节生效
+                if (BackupFile(file)) copied++;
             }
-            LogService.Info($"[定时备份] 处理 {count} 个文件");
-            return count;
+            return copied;
         }
     }
 }
