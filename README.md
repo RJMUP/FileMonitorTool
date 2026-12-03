@@ -12,7 +12,7 @@
 ## 主要功能
 
 * 实时监控：基于 FileSystemWatcher 监听文件创建/修改/重命名/删除
-* 变化记录：只记录变化文件所在的文件夹到 `pending-folders.txt`（持久化，关机/重启不遗漏），文件夹天然去重
+* 变化记录：文件变化只记录其**直接父文件夹**到 `pending-folders.txt`（持久化，关机/重启不遗漏）；目录自身 Changed 事件（内部文件变化引起）跳过，上级文件夹不加入；文件夹天然去重
 * 忽略规则：仅在备份环节使用（正则，整路径 + 逐路径段匹配），监控环节不丢弃任何事件
 * 定时比对：按 `BackupIntervalMinutes`（默认 5 分钟）比对备份待备份文件夹，只新增和修改，不删除
 * 删除保留：源文件删除后，备份目录中的对应文件保留不动（历史副本可找回）
@@ -152,7 +152,7 @@ sc.exe delete FileMonitorTool   # 卸载
 * BackupFolder: 备份目录
 * IncludeSubDirectories: 是否递归子目录
 * Filter: 文件通配符（**默认 `*`**，匹配所有文件；注意 `*.*` 会漏掉无扩展名文件，且 `Renamed` 事件按旧文件名匹配——Office/Excel 保存时写无扩展名临时文件再重命名，会导致重命名事件被吞、文件更新无感知）
-* IgnoreRules: 忽略规则（正则，忽略大小写），**仅在备份环节生效**；默认值与 .gitignore 对齐（bin/obj/logs/publish/.vs/.vscode/.idea、*.user、*.suo、*.tmp、`.*~$`、~$* 等）
+* IgnoreRules: 忽略规则（正则，忽略大小写），**仅在备份环节生效**；默认值与 .gitignore 对齐（bin/obj/logs/publish/dist/_verify*/.vs/.vscode/.idea、*.user、*.suo、*.tmp、`.*~$`、~$*、百度网盘上传临时配置等）
 * MaxQueueSize: 变化事件队列上限（满时阻塞写入）
 * AutoBackup: 是否执行备份复制
 

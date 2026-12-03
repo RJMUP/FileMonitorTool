@@ -30,7 +30,10 @@ namespace FileMonitorTool.Services
                         "^~\\$.*",             // Office 锁文件（~$xxx.xlsx）
                         "~WRL.*",              // Word 保存临时文件
                         ".*\\.asd$", ".*\\.wbk$",   // Word 自动恢复/备份文件
-                        ".*\\.xlk$"            // Excel 备份文件
+                        ".*\\.xlk$",              // Excel 备份文件
+                        "^dist$",                  // 前端构建输出目录
+                        "^_verify*",               // 验证/临时目录
+                        "\\.baiduyun\\.uploading\\.cfg$"  // 百度网盘上传临时配置
                     }
                 };
                 Save(defaultCfg);

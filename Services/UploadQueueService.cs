@@ -42,7 +42,24 @@ namespace FileMonitorTool.Services
             {
                 try
                 {
-                    var folder = Path.GetDirectoryName(item.FullPath);
+                    // 删除事件不触发备份（备份目录只增改不删）
+                    if (item.ChangeType == WatcherChangeTypes.Deleted) continue;
+
+                    string? folder;
+                    if (Directory.Exists(item.FullPath))
+                    {
+                        // 目录事件：目录自身的 Changed 是内部文件变化引起的，
+                        // 这些文件各自会产生文件事件并记录其直接父文件夹，无需把父目录加入列表
+                        if (item.ChangeType == WatcherChangeTypes.Changed) continue;
+                        // 目录新建/重命名：记录该目录本身（其内文件需要比对备份）
+                        folder = item.FullPath;
+                    }
+                    else
+                    {
+                        // 文件事件：只加入包含该文件的直接父文件夹，不加入任何上级文件夹
+                        folder = Path.GetDirectoryName(item.FullPath);
+                    }
+
                     if (string.IsNullOrEmpty(folder)) continue;
 
                     if (_store.Add(folder))
