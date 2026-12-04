@@ -1,7 +1,7 @@
 {
   "WatchFolder": "D:\\工作目录",
   "BackupFolder": "D:\\工作目录备份",
-  "IncludeSubDirectories": true,
+  "IncludeSubDirectories": false,
   "Filter": "*",
   "IgnoreRules": [
     "\\.git",
@@ -26,11 +26,8 @@
     "^_verify*",
     "\\.baiduyun\\.uploading\\.cfg$"
   ],
-  "MaxQueueSize": 1000,
-  "AutoBackup": true,
-  "LogIgnored": true,
   "BackupIntervalMinutes": 5,
   "LogFolder": "logs",
-  "LogRetainDays": 30,
+  "LogRetainDays": 15,
   "LogMaxFileSizeMB": 10
 }

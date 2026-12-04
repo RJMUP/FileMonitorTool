@@ -104,11 +104,14 @@ sc.exe start FileMonitorTool
 "Filter": "*.docx"
 ```
 
-**场景 4：不监控子目录**
+**场景 4：比对备份时包含子文件夹**
 
 ```json
-"IncludeSubDirectories": false
+"IncludeSubDirectories": true
 ```
+
+默认 false：比对备份时只处理待备份文件夹本身的文件；监控始终递归所有子目录，
+子文件夹内的文件变化会各自记录其直接父文件夹（因此默认配置不会遗漏子目录文件）
 
 **场景 5：源文件被误删，从备份找回**
 
@@ -150,11 +153,9 @@ sc.exe delete FileMonitorTool   # 卸载
 
 * WatchFolder: 源目录
 * BackupFolder: 备份目录
-* IncludeSubDirectories: 是否递归子目录
+* IncludeSubDirectories: 备份比对时是否递归子文件夹（默认 false，只比对待备份文件夹本身；监控本身始终递归）
 * Filter: 文件通配符（**默认 `*`**，匹配所有文件；注意 `*.*` 会漏掉无扩展名文件，且 `Renamed` 事件按旧文件名匹配——Office/Excel 保存时写无扩展名临时文件再重命名，会导致重命名事件被吞、文件更新无感知）
 * IgnoreRules: 忽略规则（正则，忽略大小写），**仅在备份环节生效**；默认值与 .gitignore 对齐（bin/obj/logs/publish/dist/_verify*/.vs/.vscode/.idea、*.user、*.suo、*.tmp、`.*~$`、~$*、百度网盘上传临时配置等）
-* MaxQueueSize: 变化事件队列上限（满时阻塞写入）
-* AutoBackup: 是否执行备份复制
 
 ### 备份调度
 
@@ -169,7 +170,7 @@ sc.exe delete FileMonitorTool   # 卸载
 ### 日志
 
 * LogFolder: 日志目录
-* LogRetainDays: 日志保留天数，超过自动删除（默认 30）
+* LogRetainDays: 日志保留天数，超过自动删除（默认 15）
 * LogMaxFileSizeMB: 单个日志文件大小上限（MB），超过后新建文件滚动写入（默认 10）
 * 日志文件命名：`log-yyyyMMdd.log`（按天）；超过大小后追加序号（如 `log-20261127_001.log`）
 * 说明：保留天数按滚动文件数量清理，单日内频繁滚动会产生多个文件，实际保留时间可能短于配置值
@@ -200,12 +201,8 @@ FileMonitorTool/
 
     ├── BackupService.cs          # 核心备份逻辑（按文件夹比对，只增改不删）
 
-    ├── UploadQueueService.cs     # 变化事件队列（生产者-消费者，只记录文件夹）
-
-    ├── FileWatcherService.cs     # 文件监控
+    ├── FileWatcherService.cs     # 文件监控：事件回调中直接记录变化文件夹
 
     ├── PendingFolderStore.cs     # 待备份文件夹持久化存储（pending-folders.txt）
-
-    ├── FileMonitorWorker.cs      # 托管服务：监控+队列消费者，随服务生命周期启停
 
     └── PendingBackupService.cs   # 定时比对备份服务（BackgroundService）

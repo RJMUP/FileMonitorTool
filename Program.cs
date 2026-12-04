@@ -54,9 +54,7 @@ namespace FileMonitorTool
             builder.Services.AddSingleton(new PendingFolderStore(
                 Path.Combine(AppContext.BaseDirectory, "pending-folders.txt")));
             builder.Services.AddSingleton<BackupService>();
-            builder.Services.AddSingleton<UploadQueueService>();
             builder.Services.AddSingleton<FileWatcherService>();
-            builder.Services.AddHostedService<FileMonitorWorker>();
             builder.Services.AddHostedService<PendingBackupService>();
 
             using var host = builder.Build();

@@ -19,9 +19,9 @@ namespace FileMonitorTool.Services
         /// <summary>备份单个文件，返回是否发生了复制（新增或更新）</summary>
         public bool BackupFile(string sourcePath)
         {
-            if (!_config.AutoBackup || string.IsNullOrEmpty(_config.BackupFolder))
+            if (string.IsNullOrEmpty(_config.BackupFolder))
             {
-                LogService.Info($"[待备份·未启用自动备份] {sourcePath}");
+                LogService.Warn("[备份失败] BackupFolder 未配置");
                 return false;
             }
 
