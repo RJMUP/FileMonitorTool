@@ -205,4 +205,6 @@ FileMonitorTool/
 
     ├── PendingFolderStore.cs     # 待备份文件夹持久化存储（pending-folders.txt）
 
+    ├── FileMonitorWorker.cs      # 托管服务：随服务生命周期启动/停止文件监控
+
     └── PendingBackupService.cs   # 定时比对备份服务（BackgroundService）
