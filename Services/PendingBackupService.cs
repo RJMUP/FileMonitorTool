@@ -57,6 +57,8 @@ namespace FileMonitorTool.Services
             var failed = new List<string>();
             var scanned = 0;
             var copied = 0;
+            var deleted = 0;
+            var verifyFailed = 0;
 
             foreach (var folder in folders)
             {
@@ -68,8 +70,23 @@ namespace FileMonitorTool.Services
 
                 try
                 {
-                    copied += _backup.BackupFolder(folder);
+                    copied += _backup.BackupFolder(folder, out var folderDeleted);
+                    deleted += folderDeleted;
                     scanned++;
+
+                    // 备份完成后校验：文件个数与大小总和
+                    var verify = _backup.VerifyFolder(folder);
+                    if (verify.Ok)
+                    {
+                        LogService.Info($"[校验通过] {folder}：{verify.SourceCount} 个文件，{verify.SourceBytes} 字节");
+                    }
+                    else
+                    {
+                        verifyFailed++;
+                        LogService.Error($"[校验失败] {folder} -> {verify.DestFolder}："
+                                         + $"源 {verify.SourceCount} 个/{verify.SourceBytes} 字节，"
+                                         + $"备份 {verify.DestCount} 个/{verify.DestBytes} 字节");
+                    }
                 }
                 catch (Exception ex)
                 {
@@ -79,7 +96,8 @@ namespace FileMonitorTool.Services
             }
 
             _store.Commit(failed);
-            LogService.Info($"[比对备份] === 完成：扫描 {scanned} 个文件夹，新增/更新 {copied} 个文件，失败 {failed.Count} 个 ===\n");
+            LogService.Info($"[比对备份] === 完成：扫描 {scanned} 个文件夹，新增/更新 {copied} 个文件，"
+                            + $"清理已删除 {deleted} 个，失败 {failed.Count} 个，校验失败 {verifyFailed} 个 ===\n");
         }
     }
 }

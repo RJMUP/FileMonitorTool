@@ -61,9 +61,6 @@ namespace FileMonitorTool.Services
         {
             try
             {
-                // 删除事件不触发备份（备份目录只增改不删）
-                if (changeType == WatcherChangeTypes.Deleted) return;
-
                 string? folder;
                 if (Directory.Exists(fullPath))
                 {
@@ -75,7 +72,8 @@ namespace FileMonitorTool.Services
                 }
                 else
                 {
-                    // 文件事件：只记录直接父文件夹
+                    // 文件事件（含删除）：只记录直接父文件夹，
+                    // 删除事件也记录以便备份时清理备份目录中的对应文件
                     folder = Path.GetDirectoryName(fullPath);
                 }
 
